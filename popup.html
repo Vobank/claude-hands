@@ -1,39 +1,44 @@
 <!doctype html>
-<html lang="ru">
+<html>
 <head>
   <meta charset="utf-8">
-  <title>Руки Claude</title>
+  <title>Claude Hands</title>
   <style>
     :root { --bg: #ffffff; --fg: #1f1f1f; --muted: #6b6b6b; --line: #e3e3e3; --btn: #f4f4f4; --btn-hover: #e8e8e8; --accent: #c96442; }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #262624; --fg: #ececec; --muted: #a0a0a0; --line: #3d3d3a; --btn: #30302e; --btn-hover: #3b3b38; }
     }
-    body { margin: 0; width: 310px; padding: 14px; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    body { margin: 0; width: 310px; padding: 14px; font: 13px/1.4 -apple-system, 'Segoe UI', Roboto, system-ui, sans-serif; background: var(--bg); color: var(--fg); }
     h1 { margin: 0 0 10px; font-size: 15px; }
     h2 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
     label { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; cursor: pointer; }
     input { margin: 2px 0 0; }
     button { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
     button:hover { background: var(--btn-hover); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     #instr { width: 100%; margin-top: 10px; padding: 8px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
     .key { min-width: 120px; padding: 4px 8px; font: 12px ui-monospace, monospace; }
     .key.rec { border-color: var(--accent); color: var(--accent); }
     .muted { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+    footer { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    a { color: inherit; }
   </style>
 </head>
 <body>
-  <h1>Руки Claude</h1>
-  <label><input type="checkbox" id="site"><span>Панель на сайте <b id="host">…</b></span></label>
-  <label><input type="checkbox" id="autosend"><span>Сразу отправлять отчёт после вставки</span></label>
+  <h1 data-i18n="extName"></h1>
+  <label><input type="checkbox" id="site"><span><span data-i18n="popupSite"></span> <b id="host">…</b></span></label>
+  <label><input type="checkbox" id="autosend"><span data-i18n="popupAutoSend"></span></label>
 
-  <h2>Горячие клавиши</h2>
-  <div class="row"><span>Скопировать задачу</span><button class="key" data-key="copy"></button></div>
-  <div class="row"><span>Вставить отчёт</span><button class="key" data-key="paste"></button></div>
-  <p class="muted">Нажми на сочетание, чтобы изменить его. Esc — отмена.</p>
+  <h2 data-i18n="popupHotkeys"></h2>
+  <div class="row"><span data-i18n="popupHotkeyCopy"></span><button class="key" data-key="copy"></button></div>
+  <div class="row"><span data-i18n="popupHotkeyPaste"></span><button class="key" data-key="paste"></button></div>
+  <p class="muted" data-i18n="popupHotkeyHint"></p>
 
-  <button id="instr">Скопировать инструкцию для чата</button>
-  <p class="muted">Отправь инструкцию в чат первым сообщением — собеседник начнёт оформлять задачи блоком [ЗАДАЧА]…[/ЗАДАЧА].</p>
+  <button id="instr" data-i18n="popupInstruction"></button>
+  <p class="muted" data-i18n="popupInstructionHint"></p>
+
+  <footer><span id="version"></span><a href="https://github.com/Vobank/claude-hands" target="_blank" rel="noopener">GitHub</a></footer>
   <script src="shared.js"></script>
   <script src="popup.js"></script>
 </body>

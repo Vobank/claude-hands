@@ -1,9 +1,19 @@
-const { DEFAULTS, INSTRUCTION, normHost, hotkeyLabel } = self.ClaudeHands;
+const { DEFAULT_SITES, DEFAULTS, normHost, originsFor, format, hotkeyLabel } = self.ClaudeHands;
+const t = (key, ...args) => format(chrome.i18n.getMessage(key), ...args);
 const $ = id => document.getElementById(id);
 const keyButtons = [...document.querySelectorAll('.key')];
 let recording = null;
 
+document.documentElement.lang = chrome.i18n.getUILanguage();
+for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+$('version').textContent = `v${chrome.runtime.getManifest().version}`;
+
 const getSettings = () => chrome.storage.sync.get(DEFAULTS);
+
+async function setSite(host, on) {
+  const { sites } = await getSettings();
+  await chrome.storage.sync.set({ sites: on ? [...new Set([...sites, host])] : sites.filter(s => s !== host) });
+}
 
 function showKeys(hotkeys) {
   for (const b of keyButtons) b.textContent = hotkeyLabel(hotkeys[b.dataset.key]);
@@ -17,16 +27,26 @@ chrome.tabs.query({ active: true, currentWindow: true }, async ([tab]) => {
     if (url.protocol.startsWith('http')) host = normHost(url.hostname);
   } catch {}
 
-  $('host').textContent = host ?? '— страница не поддерживается';
+  $('host').textContent = host ?? t('popupUnsupported');
   $('site').disabled = !host;
   $('site').checked = !!host && settings.sites.includes(host);
   $('autosend').checked = settings.autoSend;
   showKeys(settings.hotkeys);
 
-  $('site').onchange = async () => {
-    const { sites } = await getSettings();
-    const next = $('site').checked ? [...new Set([...sites, host])] : sites.filter(s => s !== host);
-    chrome.storage.sync.set({ sites: next });
+  $('site').onchange = () => {
+    const on = $('site').checked;
+    if (DEFAULT_SITES.includes(host)) return setSite(host, on);
+    const origins = originsFor(host);
+    if (!on) {
+      setSite(host, false);
+      chrome.permissions.remove({ origins });
+      return;
+    }
+    // Свой сайт: просим доступ только к нему; панель в открытых вкладках подключит background.js
+    chrome.permissions.request({ origins }, granted => {
+      if (granted) setSite(host, true);
+      else $('site').checked = false;
+    });
   };
   $('autosend').onchange = () => chrome.storage.sync.set({ autoSend: $('autosend').checked });
 });
@@ -38,7 +58,7 @@ for (const b of keyButtons) {
     if (recording) stopRecording();
     recording = b;
     b.classList.add('rec');
-    b.textContent = 'Нажми сочетание…';
+    b.textContent = t('popupRecording');
   };
 }
 
@@ -54,15 +74,16 @@ document.addEventListener('keydown', async e => {
   if (e.code === 'Escape') return stopRecording();
   if (/^(Control|Alt|Shift|Meta)/.test(e.code)) return;
   if (!e.ctrlKey && !e.altKey) {
-    recording.textContent = 'Нужен Ctrl или Alt';
+    recording.textContent = t('popupNeedModifier');
     return;
   }
+  const button = recording;
   const key = { code: e.code, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey };
   const { hotkeys } = await getSettings();
-  const name = recording.dataset.key;
+  const name = button.dataset.key;
   const other = name === 'copy' ? 'paste' : 'copy';
   if (hotkeyLabel(hotkeys[other]) === hotkeyLabel(key)) {
-    recording.textContent = 'Уже занято';
+    button.textContent = t('popupTaken');
     return;
   }
   await chrome.storage.sync.set({ hotkeys: { ...hotkeys, [name]: key } });
@@ -70,6 +91,6 @@ document.addEventListener('keydown', async e => {
 });
 
 $('instr').onclick = async () => {
-  await navigator.clipboard.writeText(INSTRUCTION);
-  $('instr').textContent = 'Скопировано ✓ — вставь в чат';
+  await navigator.clipboard.writeText(t('instruction', t('taskExample')));
+  $('instr').textContent = t('popupInstructionDone');
 };

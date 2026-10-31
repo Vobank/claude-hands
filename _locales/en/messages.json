@@ -1,0 +1,40 @@
+{
+  "extName": { "message": "Claude Hands" },
+  "extDescription": { "message": "Move tasks from any web chat to Claude Code and reports back — in one click." },
+
+  "panelCopy": { "message": "Task →" },
+  "panelPaste": { "message": "← Report" },
+  "panelCopyTitle": { "message": "Copy the latest task ({0})" },
+  "panelPasteTitle": { "message": "Paste the report from the clipboard ({0})" },
+  "panelDrag": { "message": "Drag" },
+  "panelCollapse": { "message": "Collapse" },
+
+  "toastWriting": { "message": "The task is still being written — wait until it's finished." },
+  "toastNotFound": { "message": "No message found. Select the task text and try again." },
+  "toastCopied": { "message": "Task copied ({0} chars) — paste it into Claude Code." },
+  "toastEmpty": { "message": "The clipboard is empty — copy the report from Claude Code." },
+  "toastNoInput": { "message": "Message box not found — click into it and try again." },
+  "toastPasted": { "message": "Report inserted — review it and send." },
+  "toastSent": { "message": "Report inserted and sent." },
+  "pastePrompt": { "message": "The browser didn't allow reading the clipboard. Press Ctrl+V in the field below." },
+  "pasteCancel": { "message": "Cancel" },
+
+  "payloadHeader": { "message": "[TASK FROM CHAT]" },
+  "payloadFooter": { "message": "---\nWhen you're done, finish with a report in a single code block:\n[REPORT]\nwhat was done, key results, what didn't work and why\n[/REPORT]" },
+  "taskExample": { "message": "Goal, relevant paths and data, what counts as done, and what to include in the report." },
+  "instruction": { "message": "Here's how we work: I have Claude Code on my computer — it works with files, runs commands and writes code. You can't reach my computer, so whenever something needs to be done on it, write a task for Claude Code as a separate block at the end of your message:\n\n[TASK]\n{0}\n[/TASK]\n\nRules:\n- one task per message;\n- the task must be self-contained: Claude Code can't see this chat;\n- deleting things, sending data outside, or anything else irreversible — only if I explicitly asked for it.\n\nI pass the task to Claude Code myself and come back with a [REPORT]…[/REPORT] block. Build on the report and suggest the next step." },
+
+  "popupSite": { "message": "Show panel on" },
+  "popupUnsupported": { "message": "— this page isn't supported" },
+  "popupAutoSend": { "message": "Send the report right after pasting" },
+  "popupHotkeys": { "message": "Hotkeys" },
+  "popupHotkeyCopy": { "message": "Copy task" },
+  "popupHotkeyPaste": { "message": "Paste report" },
+  "popupHotkeyHint": { "message": "Click a shortcut to change it. Esc cancels." },
+  "popupRecording": { "message": "Press keys…" },
+  "popupNeedModifier": { "message": "Needs Ctrl or Alt" },
+  "popupTaken": { "message": "Already in use" },
+  "popupInstruction": { "message": "Copy instructions for the chat" },
+  "popupInstructionDone": { "message": "Copied ✓ — paste it into the chat" },
+  "popupInstructionHint": { "message": "Send it as the first message — the assistant will start wrapping tasks in [TASK]…[/TASK]." }
+}

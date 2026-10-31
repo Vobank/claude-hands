@@ -1,0 +1,16 @@
+{
+  "name": "claude-hands",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Browser extension: move tasks from any web chat to Claude Code and reports back.",
+  "license": "MIT",
+  "repository": "github:Vobank/claude-hands",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "e2e": "node scripts/e2e.js",
+    "screenshots": "node scripts/e2e.js --screenshots"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

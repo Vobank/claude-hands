@@ -1,23 +1,26 @@
-// «Руки Claude»: панель на сайте чата. Копирует задачу для Claude Code и вставляет отчёт обратно.
-// Сама ничего не выполняет и никуда не отправляет — задачу в Claude Code вставляет человек.
+// Панель «Руки Claude» на странице чата: копирует задачу для Claude Code и вставляет отчёт обратно.
+// Ничего не выполняет и никуда не отправляет — задачу в Claude Code вставляет человек.
 (() => {
   if (window.__claudeHands) return;
   window.__claudeHands = true;
 
   const {
-    DEFAULTS, TASK_OPEN, TASK_CLOSE, TASK_RE, TASK_EXAMPLE, MESSAGE_SELECTORS, SEND_SELECTORS,
-    normHost, fingerprint, hotkeyLabel, hotkeyMatch,
+    DEFAULTS, MESSAGE_SELECTORS, SEND_SELECTORS,
+    normHost, fingerprint, findLastTask, isWriting, format, hotkeyLabel, hotkeyMatch,
   } = self.ClaudeHands;
+  const t = (key, ...args) => format(chrome.i18n.getMessage(key), ...args);
   const HOST = normHost(location.hostname);
-  const EXAMPLE_FP = fingerprint(TASK_EXAMPLE);
+  const EXAMPLES = [t('taskExample')];
   const COPIED_KEY = 'claude-hands:copied';
 
+  const FONT = `-apple-system, 'Segoe UI', Roboto, system-ui, sans-serif`;
+  const DARK = '--bg: #262624; --fg: #ececec; --muted: #a0a0a0; --line: #3d3d3a; --btn: #30302e; --btn-hover: #3b3b38;';
+  // Тема берётся с фона страницы (data-theme), а если его не определить — из настроек системы
   const CSS = `
     :host { all: initial; --bg: #ffffff; --fg: #1f1f1f; --muted: #6b6b6b; --line: #d9d9d9; --btn: #f4f4f4; --btn-hover: #e8e8e8; --accent: #c96442; }
-    @media (prefers-color-scheme: dark) {
-      :host { --bg: #262624; --fg: #ececec; --muted: #a0a0a0; --line: #3d3d3a; --btn: #30302e; --btn-hover: #3b3b38; }
-    }
-    .panel { position: fixed; right: 0; z-index: 2147483647; font: 13px/1.2 system-ui, sans-serif; }
+    :host([data-theme="dark"]) { ${DARK} }
+    @media (prefers-color-scheme: dark) { :host(:not([data-theme])) { ${DARK} } }
+    .panel { position: fixed; right: 0; z-index: 2147483647; font: 13px/1.2 ${FONT}; }
     .body { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; background: var(--bg); border: 1px solid var(--line); border-right: 0; border-radius: 10px 0 0 10px; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
     .head { display: flex; align-items: center; justify-content: space-between; }
     .grip { padding: 2px 4px; color: var(--muted); cursor: ns-resize; user-select: none; touch-action: none; letter-spacing: -2px; }
@@ -25,11 +28,12 @@
     .collapsed .tab { display: block; padding: 8px 6px; border-right: 0; border-radius: 10px 0 0 10px; }
     button { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
     button:hover { background: var(--btn-hover); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     button.ghost { background: none; border: 0; padding: 0 2px; color: var(--muted); font-size: 15px; line-height: 1; }
     .fresh [data-act="copy"], .fresh .tab { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-    .toast { position: fixed; right: 16px; bottom: 96px; z-index: 2147483647; max-width: 320px; padding: 10px 12px; font: 13px/1.35 system-ui, sans-serif; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.18); opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .toast { position: fixed; right: 16px; bottom: 96px; z-index: 2147483647; max-width: 320px; padding: 10px 12px; font: 13px/1.35 ${FONT}; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.18); opacity: 0; transition: opacity .2s; pointer-events: none; }
     .toast.show { opacity: 1; }
-    .paste { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(0,0,0,.4); font: 13px/1.4 system-ui, sans-serif; color: var(--fg); }
+    .paste { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(0,0,0,.4); font: 13px/1.4 ${FONT}; color: var(--fg); }
     .paste .box { width: min(420px, calc(100vw - 32px)); padding: 16px; display: grid; gap: 10px; background: var(--bg); border-radius: 10px; }
     .paste p { margin: 0; }
     .paste textarea { box-sizing: border-box; width: 100%; height: 90px; padding: 8px; font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line); border-radius: 7px; resize: none; }
@@ -45,11 +49,13 @@
   const enabled = () => settings.sites.includes(HOST);
   const visible = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
 
-  // Следим за новыми задачами в чате, чтобы подсветить кнопку
+  // Следим за чатом: подсвечиваем новую задачу и подстраиваемся под тему сайта
+  const refresh = () => { checkFresh(); updateTheme(); };
   const observer = new MutationObserver(() => {
     if (watchTimer) return;
-    watchTimer = setTimeout(() => { watchTimer = null; checkFresh(); }, 1500);
+    watchTimer = setTimeout(() => { watchTimer = null; refresh(); }, 1500);
   });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => updateTheme());
 
   chrome.storage.sync.get(DEFAULTS, s => { settings = s; render(); });
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -83,17 +89,27 @@
       root = host.attachShadow({ mode: 'open' });
       root.innerHTML = `<style>${CSS}</style>
         <div class="panel">
-          <button class="tab" data-act="expand" title="Руки Claude">✋</button>
+          <button class="tab" data-act="expand">✋</button>
           <div class="body">
             <div class="head">
-              <span class="grip" title="Перетащить">⋮⋮</span>
-              <button data-act="collapse" class="ghost" title="Свернуть">×</button>
+              <span class="grip">⋮⋮</span>
+              <button data-act="collapse" class="ghost">×</button>
             </div>
-            <button data-act="copy">Задача →</button>
-            <button data-act="paste">← Отчёт</button>
+            <button data-act="copy"></button>
+            <button data-act="paste"></button>
           </div>
         </div>
-        <div class="toast"></div>`;
+        <div class="toast" role="status" aria-live="polite"></div>`;
+      const label = (selector, text) => {
+        const el = root.querySelector(selector);
+        el.title = text;
+        el.setAttribute('aria-label', text);
+      };
+      label('.tab', t('extName'));
+      label('.grip', t('panelDrag'));
+      label('[data-act="collapse"]', t('panelCollapse'));
+      root.querySelector('[data-act="copy"]').textContent = t('panelCopy');
+      root.querySelector('[data-act="paste"]').textContent = t('panelPaste');
       // Не даём кнопкам забрать фокус и снять выделение в чате
       root.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
       root.addEventListener('click', e => {
@@ -105,13 +121,14 @@
       root.querySelector('.grip').addEventListener('pointerdown', startDrag);
       document.documentElement.append(host);
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-      checkFresh();
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+      refresh();
     }
     const panel = root.querySelector('.panel');
     panel.classList.toggle('collapsed', settings.collapsed);
     panel.style.top = `${settings.panelTop}%`;
-    root.querySelector('[data-act="copy"]').title = `Скопировать последнюю задачу (${hotkeyLabel(settings.hotkeys.copy)})`;
-    root.querySelector('[data-act="paste"]').title = `Вставить отчёт из буфера (${hotkeyLabel(settings.hotkeys.paste)})`;
+    root.querySelector('[data-act="copy"]').title = t('panelCopyTitle', hotkeyLabel(settings.hotkeys.copy));
+    root.querySelector('[data-act="paste"]').title = t('panelPasteTitle', hotkeyLabel(settings.hotkeys.paste));
   }
 
   function startDrag(e) {
@@ -131,6 +148,25 @@
     grip.addEventListener('pointerup', up);
   }
 
+  // Светлый или тёмный фон у страницы; null — фон прозрачный или в незнакомом формате
+  function pageTheme() {
+    for (const el of [document.body, document.documentElement]) {
+      const color = getComputedStyle(el).backgroundColor;
+      if (!color.startsWith('rgb')) continue;
+      const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+      if (a === 0) continue;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128 ? 'dark' : 'light';
+    }
+    return null;
+  }
+
+  function updateTheme() {
+    if (!root) return;
+    const theme = pageTheme();
+    if (theme) root.host.dataset.theme = theme;
+    else delete root.host.dataset.theme;
+  }
+
   function toast(text) {
     if (!root) return;
     const el = root.querySelector('.toast');
@@ -141,17 +177,6 @@
   }
 
   // ---------- задача → буфер ----------
-
-  // Последний настоящий блок [ЗАДАЧА] (пример из инструкции не считается)
-  function lastMarked(text) {
-    const tasks = [...text.matchAll(TASK_RE)]
-      .map(m => m[1].trim())
-      .filter(task => task && fingerprint(task) !== EXAMPLE_FP);
-    return tasks.at(-1) ?? null;
-  }
-
-  // Блок [ЗАДАЧА] открыт, но ещё не закрыт — собеседник пишет
-  const isWriting = text => text.lastIndexOf(TASK_OPEN) > text.lastIndexOf(TASK_CLOSE);
 
   function lastMessage() {
     for (const selector of MESSAGE_SELECTORS) {
@@ -165,24 +190,24 @@
   function checkFresh() {
     if (!root) return;
     const text = document.body.innerText;
-    const task = isWriting(text) ? null : lastMarked(text);
+    const task = isWriting(text) ? null : findLastTask(text, EXAMPLES);
     root.querySelector('.panel').classList.toggle('fresh', !!task && fingerprint(task) !== copiedFp);
   }
 
-  // Приоритет: выделенный текст → последний блок [ЗАДАЧА] → последнее сообщение собеседника
+  // Приоритет: выделенный текст → последний блок задачи → последнее сообщение собеседника
   async function copyTask() {
     let task = getSelection().toString().trim();
     if (!task) {
       const text = document.body.innerText;
-      if (isWriting(text)) return toast('Собеседник ещё пишет задачу — подожди, пока он закончит');
-      task = lastMarked(text) ?? lastMessage();
+      if (isWriting(text)) return toast(t('toastWriting'));
+      task = findLastTask(text, EXAMPLES) ?? lastMessage();
     }
-    if (!task) return toast('Не нашёл сообщение. Выдели текст задачи и нажми ещё раз.');
-    await writeClipboard(`[ЗАДАЧА ИЗ ЧАТА]\n${task}`);
+    if (!task) return toast(t('toastNotFound'));
+    await writeClipboard(`${t('payloadHeader')}\n${task}\n\n${t('payloadFooter')}`);
     copiedFp = fingerprint(task);
     try { sessionStorage.setItem(COPIED_KEY, copiedFp); } catch {}
     checkFresh();
-    toast(`Задача скопирована (${task.length} симв.) — вставь её в Claude Code`);
+    toast(t('toastCopied', task.length));
   }
 
   function readCopied() {
@@ -208,12 +233,12 @@
     let text;
     try { text = await navigator.clipboard.readText(); } catch { text = await askPaste(); }
     if (text == null) return;
-    if (!text.trim()) return toast('В буфере пусто — скопируй отчёт из Claude Code');
+    if (!text.trim()) return toast(t('toastEmpty'));
     const input = findInput();
-    if (!input) return toast('Не нашёл поле ввода — кликни в него и нажми ещё раз');
+    if (!input) return toast(t('toastNoInput'));
     insertText(input, text.trim());
-    if (settings.autoSend) setTimeout(() => send(input), 400);
-    else toast('Отчёт вставлен — проверь и отправь');
+    if (!settings.autoSend) return toast(t('toastPasted'));
+    setTimeout(() => { send(input); toast(t('toastSent')); }, 400);
   }
 
   // Если браузер не дал прочитать буфер — просим вставить вручную в своё поле
@@ -221,11 +246,9 @@
     return new Promise(resolve => {
       const box = document.createElement('div');
       box.className = 'paste';
-      box.innerHTML = `<div class="box">
-          <p>Браузер не дал прочитать буфер. Нажми <b>Ctrl+V</b> в поле ниже.</p>
-          <textarea placeholder="Ctrl+V"></textarea>
-          <button data-close>Отмена</button>
-        </div>`;
+      box.innerHTML = '<div class="box"><p></p><textarea placeholder="Ctrl+V"></textarea><button data-close></button></div>';
+      box.querySelector('p').textContent = t('pastePrompt');
+      box.querySelector('[data-close]').textContent = t('pasteCancel');
       const done = value => { box.remove(); resolve(value); };
       const ta = box.querySelector('textarea');
       ta.addEventListener('paste', e => { e.preventDefault(); done(e.clipboardData.getData('text/plain')); });
