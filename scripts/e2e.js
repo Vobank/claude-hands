@@ -116,7 +116,13 @@ function launchChrome(lang) {
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base }, session);
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base }, session);
   };
-  const close = () => { proc.kill(); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); };
+  // Профиль удаляем только после выхода Chrome: до этого он ещё дописывает файлы
+  const exited = new Promise(resolve => proc.once('exit', resolve));
+  const close = async () => {
+    proc.kill();
+    await exited;
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {}
+  };
   return { send, evaluate, attach, press, events, close };
 }
 
@@ -223,7 +229,7 @@ async function runCase(lang, inputKind, extDir) {
     check('run without errors', false, e.message);
   } finally {
     server.close();
-    chrome.close();
+    await chrome.close();
   }
   return results;
 }
