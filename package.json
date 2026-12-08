@@ -7,10 +7,16 @@
   "repository": "github:Vobank/claude-hands",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "lint": "eslint .",
     "e2e": "node scripts/e2e.js",
     "screenshots": "node scripts/e2e.js --screenshots"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
   }
 }

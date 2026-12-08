@@ -121,7 +121,7 @@ function launchChrome(lang) {
   const close = async () => {
     proc.kill();
     await exited;
-    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {}
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort cleanup */ }
   };
   return { send, evaluate, attach, press, events, close };
 }

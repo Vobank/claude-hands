@@ -205,7 +205,7 @@
     if (!task) return toast(t('toastNotFound'));
     await writeClipboard(`${t('payloadHeader')}\n${task}\n\n${t('payloadFooter')}`);
     copiedFp = fingerprint(task);
-    try { sessionStorage.setItem(COPIED_KEY, copiedFp); } catch {}
+    try { sessionStorage.setItem(COPIED_KEY, copiedFp); } catch { /* storage may be blocked by the page; the fingerprint is optional */ }
     checkFresh();
     toast(t('toastCopied', task.length));
   }
@@ -215,7 +215,7 @@
   }
 
   async function writeClipboard(text) {
-    try { await navigator.clipboard.writeText(text); return; } catch {}
+    try { await navigator.clipboard.writeText(text); return; } catch { /* fall back to execCommand below */ }
     const prev = document.activeElement;
     const ta = document.createElement('textarea');
     ta.value = text;

@@ -25,7 +25,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, async ([tab]) => {
   try {
     const url = new URL(tab.url);
     if (url.protocol.startsWith('http')) host = normHost(url.hostname);
-  } catch {}
+  } catch { /* best effort */ }
 
   $('host').textContent = host ?? t('popupUnsupported');
   $('site').disabled = !host;
